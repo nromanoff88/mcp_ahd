@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        BASE_IMAGE: ${AHD_BASE_IMAGE:-python:3.12-slim}
     container_name: ahd-mcp
     restart: unless-stopped
     env_file:
