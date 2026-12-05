@@ -2,29 +2,34 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from ahd_mcp.config import Settings
 from ahd_mcp.db import MultiEnvMetaDb
 from ahd_mcp.sql_guard import SqlGuard
 
-_READ_ONLY = ToolAnnotations(
-    readOnlyHint=True,
-    destructiveHint=False,
-    idempotentHint=True,
-    openWorldHint=False,
+_READ_ONLY = ToolAnnotations.model_validate(
+    {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    }
 )
 
-_STATE_SWITCH = ToolAnnotations(
-    readOnlyHint=False,
-    destructiveHint=False,
-    idempotentHint=True,
-    openWorldHint=False,
+_STATE_SWITCH = ToolAnnotations.model_validate(
+    {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    }
 )
 
 
@@ -38,7 +43,7 @@ def _read_schema_docs(cfg: Settings) -> str:
     )
 
 
-def create_server(settings: Settings | None = None) -> FastMCP:
+def create_server(settings: Settings | None = None) -> MCPServer:
     """Create and configure the schema-driven multi-environment ODS MCP server."""
     cfg = settings or Settings()
     sql_guard = SqlGuard(
@@ -49,13 +54,13 @@ def create_server(settings: Settings | None = None) -> FastMCP:
     db = MultiEnvMetaDb(cfg, sql_guard=sql_guard)
 
     @asynccontextmanager
-    async def lifespan(_server: FastMCP) -> AsyncIterator[None]:
+    async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
         try:
             yield
         finally:
             await db.aclose()
 
-    mcp = FastMCP(
+    mcp = MCPServer(
         name="ahd-ods-loads",
         instructions=(
             "Read-only MCP server for analyzing ODS load settings, sessions, stage logs, and "
@@ -71,8 +76,6 @@ def create_server(settings: Settings | None = None) -> FastMCP:
             "3. Generate clean read-only PostgreSQL SELECT queries and always state in your final "
             "answer which environment (`DEV`, `TEST`, or `PROD`) the data came from."
         ),
-        host=cfg.host,
-        port=cfg.port,
         lifespan=lifespan,
     )
 
@@ -137,7 +140,18 @@ def main() -> None:
     """Run the MCP server with the configured transport."""
     cfg = Settings()
     mcp = create_server(cfg)
-    mcp.run(transport=cfg.transport)
+    if cfg.transport == "stdio":
+        mcp.run(transport="stdio")
+        return
+
+    run_params = inspect.signature(mcp.run).parameters
+    if "host" in run_params and "port" in run_params:
+        mcp.run(transport="streamable-http", host=cfg.host, port=cfg.port)
+        return
+
+    import uvicorn
+
+    uvicorn.run(mcp.streamable_http_app(), host=cfg.host, port=cfg.port)
 
 
 if __name__ == "__main__":

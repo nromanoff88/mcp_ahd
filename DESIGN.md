@@ -16,7 +16,7 @@ Read-only MCP-сервер `ahd-ods-loads` позволяет AI-агенту (�
 ```mermaid
 flowchart LR
     Agent["DE IDE / AI Agent"] -->|"1. get_meta_schema_docs / Resource"| Docs["tables/meta_schema_tables.md"]
-    Agent -->|"2. set_environment / query_meta_schema(sql, env?)"| MCP["AHD ODS MCP Server (FastMCP)"]
+    Agent -->|"2. set_environment / query_meta_schema(sql, env?)"| MCP["AHD ODS MCP Server (MCPServer)"]
     MCP --> Guard["SqlGuard (AST, meta_schema, LIMIT)"]
     Guard --> Router["MultiEnvMetaDb (Lazy Pools)"]
     Router -->|"DEV"| PG_DEV["PostgreSQL DEV (meta_schema, RO)"]
@@ -28,7 +28,7 @@ flowchart LR
 - `config.py` — конфигурация `DEV` / `TEST` / `PROD` DSN, лимитов и пути к документации (`AHD_*`).
 - `sql_guard.py` — AST-валидатор PostgreSQL-запросов на базе `sqlglot`.
 - `db.py` — `MultiEnvMetaDb` с ленивым созданием `asyncpg`-пулов по средам в режиме `read-only` и переключением активной среды.
-- `server.py` — `FastMCP` сервер с 5 инструментами, 1 ресурсом и 1 промптом.
+- `server.py` — `MCPServer` (`mcp` 2.x) с 5 инструментами, 1 ресурсом и 1 промптом.
 
 ---
 
