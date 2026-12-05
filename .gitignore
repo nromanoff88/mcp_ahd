@@ -1,0 +1,28 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Build & packaging
+build/
+dist/
+*.egg-info/
+
+# Virtual & conda environments
+.venv/
+venv/
+.conda/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
