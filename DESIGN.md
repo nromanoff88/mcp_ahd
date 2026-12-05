@@ -85,3 +85,17 @@ flowchart LR
    ```bash
    ahd-mcp
    ```
+
+### Запуск в Docker (`streamable-http`)
+
+1. Убедиться, что рядом с `docker-compose.yml` лежит заполненный `.env` (достаточно DSN для нужных сред; `AHD_TRANSPORT`, `AHD_HOST` и `AHD_PORT` уже задаются в `docker-compose.yml`).
+2. Собрать и запустить контейнер:
+   ```bash
+   docker compose up -d --build
+   docker compose logs -f
+   ```
+3. Остановить контейнер:
+   ```bash
+   docker compose down
+   ```
+4. Подключить **Cline** с `"type": "streamableHttp"` на `http://<хост-сервера>:8000/mcp`.

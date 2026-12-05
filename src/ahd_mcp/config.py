@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal, cast
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["DEV", "TEST", "PROD"]
@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     transport: Literal["stdio", "streamable-http"] = "stdio"
     host: str = "127.0.0.1"
     port: int = 8000
+    allowed_hosts: list[str] = Field(default_factory=list)
 
     @field_validator("default_env", mode="before")
     @classmethod

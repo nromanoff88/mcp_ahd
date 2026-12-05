@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
 from ahd_mcp.config import Settings
@@ -43,6 +44,18 @@ def _read_schema_docs(cfg: Settings) -> str:
     )
 
 
+def _build_transport_security(cfg: Settings) -> TransportSecuritySettings | None:
+    """Configure DNS rebinding protection for remote/Docker HTTP bindings."""
+    if cfg.allowed_hosts:
+        return TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", *cfg.allowed_hosts],
+        )
+    if cfg.host == "0.0.0.0":
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    return None
+
+
 def create_server(settings: Settings | None = None) -> MCPServer:
     """Create and configure the schema-driven multi-environment ODS MCP server."""
     cfg = settings or Settings()
@@ -60,9 +73,9 @@ def create_server(settings: Settings | None = None) -> MCPServer:
         finally:
             await db.aclose()
 
-    mcp = MCPServer(
-        name="ahd-ods-loads",
-        instructions=(
+    server_kwargs: dict[str, Any] = {
+        "name": "ahd-ods-loads",
+        "instructions": (
             "Read-only MCP server for analyzing ODS load settings, sessions, stage logs, and "
             f"watermarks (DAG ods_main) in PostgreSQL schema '{cfg.meta_schema}' across three "
             "isolated environments: DEV, TEST, and PROD.\n"
@@ -76,8 +89,16 @@ def create_server(settings: Settings | None = None) -> MCPServer:
             "3. Generate clean read-only PostgreSQL SELECT queries and always state in your final "
             "answer which environment (`DEV`, `TEST`, or `PROD`) the data came from."
         ),
-        lifespan=lifespan,
-    )
+        "lifespan": lifespan,
+    }
+    transport_security = _build_transport_security(cfg)
+    if (
+        transport_security is not None
+        and "transport_security" in inspect.signature(MCPServer.__init__).parameters
+    ):
+        server_kwargs["transport_security"] = transport_security
+
+    mcp = MCPServer(**server_kwargs)
 
     @mcp.tool(annotations=_READ_ONLY)
     async def list_environments() -> dict[str, Any]:
@@ -151,7 +172,13 @@ def main() -> None:
 
     import uvicorn
 
-    uvicorn.run(mcp.streamable_http_app(), host=cfg.host, port=cfg.port)
+    transport_security = _build_transport_security(cfg)
+    app_params = inspect.signature(mcp.streamable_http_app).parameters
+    if transport_security is not None and "transport_security" in app_params:
+        app = mcp.streamable_http_app(transport_security=transport_security)
+    else:
+        app = mcp.streamable_http_app()
+    uvicorn.run(app, host=cfg.host, port=cfg.port)
 
 
 if __name__ == "__main__":

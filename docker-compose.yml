@@ -1,0 +1,18 @@
+services:
+  ahd-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ahd-mcp
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AHD_TRANSPORT: streamable-http
+      AHD_HOST: 0.0.0.0
+      AHD_PORT: 8000
+      AHD_SCHEMA_DOCS_PATH: /app/tables/meta_schema_tables.md
+    ports:
+      - "${AHD_PORT:-8000}:8000"
+    volumes:
+      - ./tables/meta_schema_tables.md:/app/tables/meta_schema_tables.md:ro
